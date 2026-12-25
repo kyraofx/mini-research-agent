@@ -24,8 +24,8 @@ MAX_TOOL_CALLS = 8  # per question, across all tools
 MAX_SEARCHES = 5  # per question: web_search + news_search attempts, including rewordings
 SEARCH_TOOLS = {"web_search", "news_search"}
 
-# The key lives in the shared workshop .env, one folder up.
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+load_dotenv(Path(__file__).resolve().parent / ".env")         # a key next to this project, if there is one
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")  # otherwise workshop/.env
 
 SYSTEM_PROMPT = f"""You are a research assistant. Today's date is {date.today().isoformat()}.
 

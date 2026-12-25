@@ -84,11 +84,17 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Create a `.env` file in the parent folder containing your OpenRouter API key:
+Copy `.env.example` to `.env` and add your OpenRouter API key:
+
+```bash
+cp .env.example .env
+```
 
 ```env
 OPENROUTER_API_KEY=your_api_key
 ```
+
+The app reads `.env` in this folder first, then a shared `.env` one folder up (`workshop/.env`). Never commit `.env`; `.gitignore` keeps it out of Git.
 
 Start a chat, or ask a single question:
 
