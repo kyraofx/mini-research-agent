@@ -1,142 +1,103 @@
 # Research Agent
 
-A tool-using research agent, built with LangGraph, that decides for itself when to search the web, read the news, check the weather, convert currencies, or open a page, and cites its sources.
+A tool-using research agent built with LangGraph that decides when to search the web, read the news, check the weather, convert currencies, or open a page, and cites its sources.
 
 *Part of [Workshop](https://github.com/kyraofx/workshop) — a collection of hands-on technical learning projects.*
 
 **Category:** AI Agents & Orchestration  
-**Learning Focus:** Agent Loops, Tool Routing, LangGraph State and Memory  
+**Learning Focus:** Agent loops, tool routing, and LangGraph state  
 **Created:** December 2026  
 **Status:** Completed  
 **Availability:** Local Only
 
 ## Overview
 
-Research Agent was created to explore how an AI agent works under the hood: a model that can call tools, decide which one fits the question, loop until it has enough information, and stop safely.
+Research Agent was created to explore how an AI agent works under the hood by building the agent loop by hand as a LangGraph graph instead of using a ready-made agent.
 
-The agent loop is drawn by hand as a LangGraph graph instead of using a ready-made agent, so every step is visible and controllable. Hard limits are enforced in code, not only requested in the prompt. Users can ask single questions or chat back and forth, and the agent remembers the conversation.
+Users can ask single questions or chat back and forth. The agent picks the right tool for each question, or none, and says when it can't find an answer instead of guessing.
 
 ## Features
 
-- Five tools, each for a different job: web search, news search, current weather, currency conversion, and page reading
-- Tool routing: the model picks the right tool, or none, for each question
-- Answers general-knowledge questions directly without tools
-- Source URLs cited for every claim that comes from a tool
-- "I couldn't find that" instead of guessing when searches come up empty
-- Separate messages for "nothing found" and "the tool failed"
-- Search retries with different wording, capped at 5 searches per question
-- A cap of 8 tool calls per question, enforced in code
-- Chat mode with conversation memory (LangGraph checkpointer)
-- Step-by-step output that shows every tool call as it happens
-- Page reading limited to the first 8,000 characters, with local and private addresses blocked
-- Page text treated as data, not instructions (a basic prompt-injection guard)
-- 23 offline tests
+- 5 tools: web search, news search, weather, currency conversion, and page reading
+- Tool selection by the AI model
+- Source citations in every answer that uses a tool
+- Separate "not found" and "tool failed" responses
+- Search retries with reworded queries
+- Search and tool-call limits enforced in code
+- Chat mode with conversation memory
+- Step-by-step tool-call output
+- Blocking of local and private addresses in page reading
+- Prompt-injection guard for page content
+- Offline automated tests
 
 ## Technologies
 
 - Python
 - LangGraph
-- LangChain (`langchain-core`, `langchain-openai`)
-- OpenRouter API (Claude Haiku 5.5)
+- LangChain
+- OpenRouter API
+- Claude Haiku 5.5
 - DuckDuckGo search (`ddgs`)
 - Open-Meteo API
 - ExchangeRate-API
 - HTTPX
-- python-dotenv
 - pytest
 
 ## How It Works
 
-```
-START → agent ──(did the model ask for a tool?)──▶ yes → tools ──┐
-          ▲                                                       │
-          └────────────────────── results ◀──────────────────────┘
-        no → END (answer + sources)
-```
-
-1. The user's question is added to the graph's **state**, which holds the conversation and two counters: tool calls and searches.
-2. The **agent** node sends the conversation and the system prompt to Claude Haiku through OpenRouter. The model either answers or asks for one or more tools.
-3. A **conditional edge** checks the model's reply. If it asked for a tool, the graph goes to the **tools** node. Otherwise it ends.
-4. The tools node runs each requested tool and adds the results to the state. A sixth search is refused in code with `SEARCH_LIMIT`.
-5. The graph loops back to the agent, which reads the results and decides again.
-6. After 8 tool calls, the agent is called without tools, so it has to answer with what it has.
-7. In chat mode, a checkpointer saves the state after each turn under a thread ID, so follow-up questions keep their context.
-
-Every tool returns text that starts with a status marker, such as `RESULTS`, `NO_RESULTS` or `SEARCH_FAILED`. The system prompt tells the model how to respond to each one. Tools never raise errors, so a failed lookup never crashes a run.
+1. The user's question is added to the graph state.
+2. The agent node sends the conversation to the AI model through OpenRouter.
+3. The model either answers or requests one or more tools.
+4. A conditional edge routes tool requests to the tools node, or ends the run.
+5. The tools node runs the tools and returns their results to the agent.
+6. The loop repeats until the model answers or reaches the limit of 5 searches and 8 tool calls per question.
+7. In chat mode, a checkpointer saves the conversation between turns.
 
 ## Tools
 
-| Tool | Input | Description |
-|---|---|---|
-| `web_search` | `query` | DuckDuckGo web search: up to 5 results with title, URL and snippet |
-| `news_search` | `query`, `period` (day / week / month) | DuckDuckGo news: dated articles with source and URL |
-| `get_weather` | `city`, `country` | Current temperature (°C), conditions and wind from Open-Meteo |
-| `convert_currency` | `amount`, `from_currency`, `to_currency` | Today's exchange rate from ExchangeRate-API (166 currencies) |
-| `fetch_page` | `url` | The readable text of a web page, first 8,000 characters |
-
-## Example Run
-
-```
-You: What's the weather in Seattle and the latest news there?
-[agent] calls get_weather(city='Seattle', country='United States')
-[agent] calls web_search(query='Seattle news today')
-[tools] WEATHER for Seattle, Washington, United States (local time 2026-12-24T18:15):
-[tools] RESULTS for 'Seattle news today':
-...
-```
+| Tool | Description |
+|---|---|
+| `web_search` | Search the web and return titles, URLs, and snippets |
+| `news_search` | Search recent news and return dated articles |
+| `get_weather` | Retrieve current temperature, conditions, and wind for a city |
+| `convert_currency` | Convert an amount using today's exchange rate |
+| `fetch_page` | Read the text of a web page |
 
 ## Project Structure
 
-- `agent.py` — LangGraph graph: state, agent and tools nodes, routing, limits and system prompt
-- `tools.py` — The five tools and their error handling
-- `main.py` — Command-line chat and single-question modes, with step-by-step output
-- `tests/test_tools.py` — Offline tests with faked network calls
+- `agent.py` — LangGraph graph, routing, limits, and system prompt
+- `tools.py` — Tool definitions and error handling
+- `main.py` — Command-line chat and single-question modes
+- `tests/` — Automated software tests
 - `requirements.txt` — Project dependencies
-- `.env.example` — Required environment variable
+- `.env.example` — Environment configuration template
 - `.gitignore` — Excluded local and sensitive files
 - `README.md` — Project documentation
 
 ## How to Run
-
-Clone the repository:
-
-```bash
-git clone https://github.com/kyraofx/mini-research-agent.git
-cd mini-research-agent
-```
 
 Create and activate a virtual environment:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-```
-
-Install dependencies:
-
-```bash
 pip install -r requirements.txt
 ```
 
-Create a `.env` file in the folder above the project with an [OpenRouter](https://openrouter.ai) API key:
+Create a `.env` file in the parent folder containing your OpenRouter API key:
 
-```bash
-OPENROUTER_API_KEY=your-key-here
+```env
+OPENROUTER_API_KEY=your_api_key
 ```
 
-Start a chat:
+Start a chat, or ask a single question:
 
 ```bash
 python main.py
-```
-
-Or ask one question:
-
-```bash
 python main.py "What is the latest version of LangGraph?"
 ```
 
-Run the tests:
+Run automated tests:
 
 ```bash
 python -m pytest -q
@@ -146,30 +107,30 @@ python -m pytest -q
 
 | Test Scenario | Result |
 |---|---|
-| Current fact (latest LangGraph version) | Searched, answered 1.3.6 with sources, and said it couldn't confirm the release date instead of inventing one |
-| General knowledge (sky color, 17 × 23) | Answered directly with no tool calls |
-| Nonexistent topic ("Glorbnax Treaty") | Searched 5 times with different wording, then said it couldn't find it |
-| Weather in Torrance, USA | `get_weather` only: temperature, conditions and wind |
-| Fake city | "City not found", asks for the city and country |
-| Weather and news in one question | Called `get_weather` and a search in parallel |
-| Latest news in Seattle | `news_search` with one call: dated headlines with sources |
-| 250 USD in TWD | `convert_currency`, with the rate date and credit line |
-| Unknown currency code | Named the unsupported code; no invented rate |
-| Broken URL (404) | "The page won't load" with the reason |
-| Follow-up question in chat | Resolved "its" from the previous turn |
-| A sixth search request | Refused in code with `SEARCH_LIMIT` (offline test) |
-| `localhost`, private IPs, `file://` URLs | Refused by `fetch_page` (offline test) |
+| Current fact (latest LangGraph version) | Searched and answered with sources |
+| General knowledge question | Answered without tools |
+| Made-up topic | 5 reworded searches, then "I couldn't find that" |
+| Weather in a real city | Weather tool only |
+| Weather in a fake city | "City not found" |
+| Weather and news in one question | Two tools called in parallel |
+| Latest local news | One news search with dated headlines |
+| USD to TWD | Converted with rate date and source |
+| Unknown currency code | Rejected, no invented rate |
+| Broken URL | "The page won't load" |
+| Chat follow-up question | Context kept from the previous turn |
+| Sixth search request | Refused by code |
+| Local or private URL | Refused |
 
-The 23 offline tests fake DuckDuckGo and the HTTP APIs, so they run without network access or API cost. Live scenarios were run against the real APIs on 2026-12-24.
+All 23 automated tests passed locally. Live scenarios were tested against the real APIs.
 
-### Known Limitations
+## Limitations
 
-- Weather is current conditions only, with no forecast. Asked "Should I bring an umbrella tomorrow?", the agent falls back on searching third-party weather sites.
-- DuckDuckGo access is unofficial and sometimes throttled. When throttled, it can return "no results" instead of a rate-limit error, which the agent can't tell apart.
-- `fetch_page` can't read pages that load their content with JavaScript, and only reads the first 8,000 characters.
-- Chat memory is in memory only and is lost when the program exits.
+- Weather is current conditions only, with no forecast.
+- DuckDuckGo access is unofficial and can be rate-limited.
+- Page reading can't load JavaScript-rendered content and reads only the first 8,000 characters.
+- Chat memory is lost when the program exits.
 
-Exchange rates: [Rates By Exchange Rate API](https://www.exchangerate-api.com). Weather data: [Open-Meteo](https://open-meteo.com). This project is not affiliated with either.
+Exchange rates: [Rates By Exchange Rate API](https://www.exchangerate-api.com). Weather data: [Open-Meteo](https://open-meteo.com).
 
 ---
 
