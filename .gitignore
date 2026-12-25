@@ -1,0 +1,7 @@
+.env
+!.env.example
+.venv
+.venv.nosync/
+__pycache__/
+.pytest_cache/
+.DS_Store
